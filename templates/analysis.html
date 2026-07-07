@@ -1,0 +1,616 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>达人视频数据可视化报告</title>
+  <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+  <style>
+    :root {
+      --bg: #090b19;
+      --panel: rgba(255,255,255,.075);
+      --panel-strong: rgba(255,255,255,.11);
+      --line: rgba(255,255,255,.28);
+      --text: #f5f7ff;
+      --muted: #b8bdd4;
+      --cyan: #28d7c7;
+      --aqua: #8cf5ed;
+      --violet: #7052ff;
+      --purple: #895cff;
+      --lime: #8ed400;
+      --warm: #ffb082;
+      --danger: #ff7b9b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", Arial, sans-serif;
+      background:
+        radial-gradient(circle at 82% 12%, rgba(20, 192, 203, .28), transparent 34%),
+        radial-gradient(circle at 18% 20%, rgba(112, 82, 255, .28), transparent 42%),
+        linear-gradient(135deg, #0b0c22 0%, #111328 48%, #15101c 100%);
+      min-height: 100vh;
+    }
+    button, input, textarea { font: inherit; }
+    .app {
+      width: min(1480px, calc(100% - 44px));
+      margin: 28px auto 36px;
+      display: grid;
+      grid-template-columns: 318px minmax(0, 1fr);
+      gap: 22px;
+      align-items: start;
+    }
+    .side {
+      position: sticky;
+      top: 22px;
+      display: grid;
+      gap: 14px;
+    }
+    .side-card, .card {
+      border: 1px solid var(--line);
+      background: linear-gradient(145deg, rgba(255,255,255,.12), rgba(255,255,255,.045));
+      border-radius: 18px;
+      box-shadow: 0 18px 54px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.12);
+      backdrop-filter: blur(12px);
+    }
+    .side-card { padding: 18px; }
+    .side-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      font-weight: 850;
+      letter-spacing: 0;
+    }
+    .side-title a {
+      color: var(--aqua);
+      text-decoration: none;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    label {
+      display: block;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+      margin: 12px 0 7px;
+    }
+    input, textarea {
+      width: 100%;
+      border: 1px solid rgba(255,255,255,.22);
+      border-radius: 10px;
+      color: var(--text);
+      background: rgba(7,10,25,.54);
+      padding: 10px 11px;
+      outline: none;
+    }
+    input:focus, textarea:focus {
+      border-color: rgba(140,245,237,.78);
+      box-shadow: 0 0 0 3px rgba(40,215,199,.14);
+    }
+    input::placeholder, textarea::placeholder { color: rgba(216,221,244,.46); }
+    input[type=file] { padding: 9px; }
+    input[type=file]::file-selector-button {
+      margin-right: 10px;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 10px;
+      color: white;
+      background: linear-gradient(90deg, var(--violet), var(--cyan));
+      font-weight: 850;
+      cursor: pointer;
+    }
+    textarea { min-height: 76px; resize: vertical; line-height: 1.45; }
+    .primary {
+      width: 100%;
+      margin-top: 14px;
+      border: 0;
+      border-radius: 11px;
+      color: white;
+      background: linear-gradient(90deg, var(--violet), var(--cyan));
+      padding: 12px 14px;
+      font-weight: 900;
+      cursor: pointer;
+    }
+    .primary:hover { filter: brightness(1.06); }
+    .primary:disabled { opacity: .58; cursor: wait; }
+    .status {
+      margin-top: 12px;
+      color: var(--aqua);
+      font-size: 12px;
+      line-height: 1.55;
+      white-space: pre-wrap;
+    }
+    .status.error { color: var(--danger); }
+    .history-list {
+      display: grid;
+      gap: 8px;
+      max-height: 420px;
+      overflow: auto;
+      padding-right: 2px;
+    }
+    .history-item {
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 12px;
+      background: rgba(255,255,255,.055);
+      color: var(--text);
+      padding: 10px 11px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .history-item:hover { border-color: rgba(140,245,237,.65); background: rgba(40,215,199,.1); }
+    .history-item:focus { outline: none; border-color: rgba(140,245,237,.78); box-shadow: 0 0 0 3px rgba(40,215,199,.14); }
+    .history-name { font-size: 12px; font-weight: 800; line-height: 1.35; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .history-time { margin-top: 5px; color: var(--muted); font-size: 11px; }
+    .history-row { display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 8px; align-items: center; }
+    .history-item { min-width: 0; }
+    .history-delete {
+      width: 34px;
+      height: 34px;
+      border: 1px solid rgba(255,123,155,.34);
+      border-radius: 10px;
+      padding: 0;
+      color: #ff9ab0;
+      background: rgba(255,123,155,.1);
+      font-size: 18px;
+      font-weight: 900;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .history-delete:hover { background: rgba(255,123,155,.18); border-color: rgba(255,123,155,.58); }
+    .history-delete:focus { outline: none; box-shadow: 0 0 0 3px rgba(255,123,155,.14); }
+    .board { min-width: 0; }
+    .report {
+      padding: 28px;
+      border: 1px solid rgba(255,255,255,.3);
+      border-radius: 22px;
+      background:
+        linear-gradient(135deg, rgba(36,36,72,.72), rgba(9,12,30,.74) 46%, rgba(36,27,32,.72)),
+        rgba(8,10,25,.92);
+      box-shadow: 0 24px 70px rgba(0,0,0,.34), inset 0 1px 0 rgba(255,255,255,.1);
+    }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 240px;
+      gap: 20px;
+      align-items: start;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 0 7px;
+      font-size: 38px;
+      line-height: 1.08;
+      font-weight: 950;
+      letter-spacing: 0;
+    }
+    .subtitle { color: var(--muted); font-size: 16px; line-height: 1.5; }
+    .pill {
+      justify-self: end;
+      border: 1px solid rgba(255,255,255,.32);
+      border-radius: 999px;
+      background: rgba(255,255,255,.12);
+      color: var(--text);
+      padding: 11px 22px;
+      font-size: 17px;
+      font-weight: 750;
+      text-align: center;
+      min-width: 220px;
+    }
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1.05fr .95fr;
+      gap: 28px;
+      margin-bottom: 16px;
+    }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 14px;
+    }
+    .kpi {
+      min-height: 112px;
+      padding: 18px 20px;
+      border: 1px solid rgba(255,255,255,.24);
+      border-radius: 17px;
+      background: linear-gradient(135deg, rgba(112,82,255,.2), rgba(255,255,255,.035));
+    }
+    .kpi-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .kpi-label { color: var(--muted); font-size: 15px; }
+    .kpi-delta {
+      flex: 0 0 auto;
+      border-radius: 999px;
+      padding: 3px 8px;
+      font-size: 12px;
+      font-weight: 900;
+      background: rgba(255,255,255,.1);
+      color: var(--muted);
+    }
+    .kpi-delta.up { color: #8cf5ed; background: rgba(40,215,199,.14); }
+    .kpi-delta.down { color: #ff9ab0; background: rgba(255,123,155,.14); }
+    .kpi-delta.flat { color: #d6daf0; }
+    .kpi-value { margin-top: 10px; font-size: 35px; line-height: 1; font-weight: 950; }
+    .kpi-note { margin-top: 8px; color: var(--aqua); font-size: 14px; font-weight: 750; }
+    .kpi-compare { margin-top: 5px; color: var(--muted); font-size: 12px; line-height: 1.35; }
+    .insights { padding: 22px 26px; }
+    .insights h2, .chart-title, .table-title {
+      margin: 0;
+      font-size: 19px;
+      line-height: 1.2;
+      font-weight: 900;
+      color: var(--text);
+    }
+    .insights ul { margin: 12px 0 0; padding-left: 18px; color: var(--text); line-height: 1.65; font-size: 15px; }
+    .chart-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 16px;
+    }
+    .chart-card { padding: 18px 20px; min-height: 354px; }
+    .chart { width: 100%; height: 286px; margin-top: 8px; }
+    .funnel-wrap {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 160px;
+      gap: 18px;
+      align-items: center;
+      margin-top: 14px;
+      min-height: 276px;
+    }
+    .funnel-fallback { display: grid; justify-items: center; gap: 0; }
+    .funnel-step {
+      height: 62px;
+      display: grid;
+      place-items: center;
+      color: white;
+      font-weight: 900;
+      text-align: center;
+      clip-path: polygon(8% 0, 92% 0, 82% 100%, 18% 100%);
+    }
+    .funnel-step span { display: block; font-size: 13px; opacity: .85; }
+    .funnel-step b { display: block; font-size: 22px; margin-top: 2px; }
+    .funnel-side {
+      display: grid;
+      gap: 18px;
+      color: var(--text);
+      font-size: 17px;
+    }
+    .funnel-side small { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+    .detail { margin-top: 16px; padding: 20px 24px 16px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 12px; table-layout: fixed; }
+    th {
+      color: var(--aqua);
+      text-align: left;
+      font-size: 15px;
+      border-bottom: 1px solid rgba(255,255,255,.32);
+      padding: 8px 8px;
+      font-weight: 900;
+    }
+    td {
+      color: var(--text);
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      padding: 8px 8px;
+      font-size: 14px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .rank { width: 56px; }
+    .creator { width: 180px; color: var(--aqua); font-weight: 750; }
+    .num { width: 92px; }
+    .ctr { width: 86px; }
+    .advice {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+    .empty {
+      min-height: 620px;
+      display: grid;
+      place-items: center;
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.8;
+    }
+    .fallback-bars { display: grid; gap: 12px; margin-top: 18px; }
+    .fallback-row {
+      display: grid;
+      grid-template-columns: 170px 1fr 70px;
+      gap: 10px;
+      align-items: center;
+      font-size: 12px;
+    }
+    .fallback-track { height: 16px; border-radius: 999px; background: rgba(255,255,255,.08); overflow: hidden; }
+    .fallback-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--violet), var(--cyan)); }
+    @media (max-width: 1180px) {
+      .app { grid-template-columns: 1fr; }
+      .side { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 760px) {
+      .app { width: calc(100% - 24px); margin-top: 14px; }
+      .side, .top-grid, .chart-grid, .hero, .funnel-wrap { grid-template-columns: 1fr; }
+      .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .report { padding: 18px; }
+      h1 { font-size: 29px; }
+      .pill { justify-self: start; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <aside class="side">
+      <section class="side-card">
+        <div class="side-title">
+          <span>上传分析</span>
+          <a href="/">返回采集工具</a>
+        </div>
+        <form id="analysisForm">
+          <label for="dataFile">Excel / CSV 文件</label>
+          <input id="dataFile" name="data_file" type="file" accept=".xlsx,.xls,.csv" required>
+          <label for="modelName">本地模型</label>
+          <input id="modelName" name="model" type="text" value="{{ default_model }}">
+          <label for="ollamaUrl">Ollama 接口</label>
+          <input id="ollamaUrl" name="ollama_url" type="text" value="{{ default_ollama_url }}">
+          <label for="analysisFocus">分析关注点</label>
+          <textarea id="analysisFocus" name="focus">请按达人视频带货经营视角，提炼 GMV、订单、曝光、标签、转化漏斗、达人贡献与投放建议。</textarea>
+          <button id="runBtn" class="primary" type="submit">生成分析面板</button>
+        </form>
+        <div id="statusBox" class="status">等待上传文件。</div>
+      </section>
+      <section class="side-card">
+        <div class="side-title">
+          <span>历史报告</span>
+          <a href="#" id="refreshReports">刷新</a>
+        </div>
+        <div id="historyList" class="history-list"></div>
+      </section>
+    </aside>
+
+    <section class="board">
+      <div id="dashboard" class="report">
+        <div class="empty">上传达人视频数据后，这里会生成深色可视化数据面板。历史报告也可以从左侧列表重新打开。</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('analysisForm');
+    const runBtn = document.getElementById('runBtn');
+    const statusBox = document.getElementById('statusBox');
+    const dashboard = document.getElementById('dashboard');
+    const historyList = document.getElementById('historyList');
+    const refreshReports = document.getElementById('refreshReports');
+    let chartInstances = [];
+
+    function setStatus(text, isError = false) {
+      statusBox.textContent = text;
+      statusBox.classList.toggle('error', isError);
+    }
+    function esc(value) {
+      return String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+    }
+    function truncate(value, length = 36) {
+      const text = String(value ?? '');
+      return text.length > length ? text.slice(0, length - 1) + '…' : text;
+    }
+    function toneClass(value) {
+      return ['up', 'down', 'flat'].includes(value) ? value : 'flat';
+    }
+    function disposeCharts() {
+      chartInstances.forEach(chart => chart.dispose());
+      chartInstances = [];
+    }
+    function reportFromPayload(payload) {
+      return payload?.profile?.video_dashboard?.dark_report || null;
+    }
+    function fallbackBars(id, rows, labelKey, valueKey) {
+      const node = document.getElementById(id);
+      if (!node) return;
+      const max = Math.max(...rows.map(row => Number(row[valueKey] || 0)), 1);
+      node.innerHTML = `<div class="fallback-bars">${rows.map(row => {
+        const width = Math.max(2, Number(row[valueKey] || 0) / max * 100);
+        return `<div class="fallback-row"><span>${esc(truncate(row[labelKey], 24))}</span><div class="fallback-track"><div class="fallback-fill" style="width:${width}%"></div></div><b>${esc(row.gmv_label || row.count || row[valueKey])}</b></div>`;
+      }).join('')}</div>`;
+    }
+    function initChart(id, option, fallback) {
+      const node = document.getElementById(id);
+      if (!node) return;
+      if (!window.echarts) {
+        fallback?.();
+        return;
+      }
+      node.innerHTML = '';
+      const chart = echarts.init(node, null, { renderer: 'canvas' });
+      chart.setOption(option);
+      chartInstances.push(chart);
+    }
+    function barOption(title, rows, labelKey, valueKey, color) {
+      return {
+        grid: { left: 120, right: 34, top: 18, bottom: 36 },
+        xAxis: { type: 'value', axisLabel: { color: '#c8cce0' }, splitLine: { lineStyle: { color: 'rgba(255,255,255,.08)' } } },
+        yAxis: {
+          type: 'category',
+          inverse: true,
+          data: rows.map(row => truncate(row[labelKey], 28)),
+          axisLabel: { color: '#e9ecff', fontSize: 11 },
+          axisLine: { show: false },
+          axisTick: { show: false }
+        },
+        series: [{
+          type: 'bar',
+          data: rows.map(row => Number(row[valueKey] || 0)),
+          barWidth: 18,
+          itemStyle: { color },
+          label: { show: true, position: 'right', color: '#f7f8ff', formatter: params => rows[params.dataIndex]?.gmv_label || rows[params.dataIndex]?.count || params.value }
+        }]
+      };
+    }
+    function renderFunnelFallback(funnel) {
+      return `<div class="funnel-wrap">
+        <div class="funnel-fallback">
+          <div class="funnel-step" style="width:86%;background:#704fff"><span>曝光</span><b>${esc(funnel.exposure_label || funnel.exposure)}</b></div>
+          <div class="funnel-step" style="width:66%;background:#2f80ff"><span>点击</span><b>${esc(funnel.clicks_label || funnel.clicks)}</b></div>
+          <div class="funnel-step" style="width:46%;background:#16c7ba"><span>订单</span><b>${esc(funnel.orders_label || funnel.orders)}</b></div>
+          <div class="funnel-step" style="width:30%;background:#8ed400"><span>GMV</span><b>${esc(funnel.gmv_label || funnel.gmv)}</b></div>
+        </div>
+        <div class="funnel-side">
+          <div><small>CTR</small>${esc(funnel.ctr)}</div>
+          <div><small>点击-下单转化率</small>${esc(funnel.click_to_order)}</div>
+          <div><small>客单价</small>${esc(funnel.aov)}</div>
+        </div>
+      </div>`;
+    }
+    function renderDashboard(payload) {
+      const report = reportFromPayload(payload);
+      if (!report) {
+        dashboard.innerHTML = '<div class="empty">当前文件没有识别到达人视频带货字段，暂时无法生成这个面板。</div>';
+        return;
+      }
+      disposeCharts();
+      const kpis = report.kpis || [];
+      const details = report.detail_rows || [];
+      dashboard.innerHTML = `
+        <div class="hero">
+          <div>
+            <h1>${esc(report.title)}</h1>
+            <div class="subtitle">${esc(report.subtitle)}</div>
+          </div>
+          <div class="pill">${esc(report.pill)}</div>
+        </div>
+        <div class="top-grid">
+          <div class="kpis">
+            ${kpis.map(item => {
+              const delta = item.delta || {};
+              return `<div class="kpi"><div class="kpi-top"><div class="kpi-label">${esc(item.label)}</div><div class="kpi-delta ${toneClass(delta.tone)}">${esc(delta.label || '0.0%')}</div></div><div class="kpi-value">${esc(item.value)}</div><div class="kpi-note">${esc(item.note)}</div><div class="kpi-compare">${esc(item.compare || report.compare_label || '较上周')}</div></div>`;
+            }).join('')}
+          </div>
+          <div class="card insights">
+            <h2>关键洞察</h2>
+            <ul>${(report.insights || []).map(item => `<li>${esc(item)}</li>`).join('')}</ul>
+          </div>
+        </div>
+        <div class="chart-grid">
+          <div class="card chart-card"><div class="chart-title">TOP 10 视频 GMV 排名</div><div id="topVideoChart" class="chart"></div></div>
+          <div class="card chart-card"><div class="chart-title">达人 GMV 贡献 TOP</div><div id="creatorChart" class="chart"></div></div>
+          <div class="card chart-card"><div class="chart-title">曝光到 GMV 转化漏斗</div><div id="funnelChart" class="chart">${renderFunnelFallback(report.funnel || {})}</div></div>
+          <div class="card chart-card"><div class="chart-title">视频标签统计 TOP10</div><div id="tagChart" class="chart"></div></div>
+        </div>
+        <div class="card detail">
+          <div class="table-title">高价值视频明细 TOP 8</div>
+          <table>
+            <thead><tr><th class="rank">排名</th><th class="creator">达人</th><th class="num">GMV</th><th class="num">订单</th><th class="num">曝光</th><th class="ctr">CTR</th><th>标题</th></tr></thead>
+            <tbody>${details.map(row => `<tr><td>${esc(row.rank)}</td><td class="creator">${esc(row.creator)}</td><td>${esc(row.gmv)}</td><td>${esc(row.orders)}</td><td>${esc(row.exposure)}</td><td>${esc(row.ctr)}</td><td>${esc(row.title)}</td></tr>`).join('')}</tbody>
+          </table>
+          <div class="advice">${esc(report.advice)}</div>
+        </div>`;
+
+      requestAnimationFrame(() => {
+        const topVideos = report.top_videos || [];
+        const creators = report.top_creators || [];
+        const tags = report.tags || [];
+        initChart('topVideoChart', barOption('TOP 视频', topVideos, 'name', 'gmv', '#7052ff'), () => fallbackBars('topVideoChart', topVideos, 'name', 'gmv'));
+        initChart('creatorChart', barOption('TOP 达人', creators, 'creator', 'gmv', '#28d7c7'), () => fallbackBars('creatorChart', creators, 'creator', 'gmv'));
+        initChart('tagChart', barOption('标签', tags, 'tag', 'count', '#7654f6'), () => fallbackBars('tagChart', tags, 'tag', 'count'));
+        initChart('funnelChart', {
+          tooltip: { trigger: 'item' },
+          series: [{
+            type: 'funnel',
+            left: '10%',
+            top: 16,
+            bottom: 22,
+            width: '62%',
+            sort: 'none',
+            label: { show: true, position: 'right', color: '#fff', fontSize: 16, formatter: params => `${params.name}\n${params.data.label || params.value}` },
+            itemStyle: { borderColor: 'rgba(0,0,0,.35)', borderWidth: 1 },
+            data: [
+              { name: '曝光', value: report.funnel?.exposure || 0, label: report.funnel?.exposure_label || report.funnel?.exposure || 0, itemStyle: { color: '#704fff' } },
+              { name: '点击', value: report.funnel?.clicks || 0, label: report.funnel?.clicks_label || report.funnel?.clicks || 0, itemStyle: { color: '#2f80ff' } },
+              { name: '订单', value: report.funnel?.orders || 0, label: report.funnel?.orders_label || report.funnel?.orders || 0, itemStyle: { color: '#16c7ba' } },
+              { name: 'GMV', value: report.funnel?.gmv || 0, label: report.funnel?.gmv_label || report.funnel?.gmv || 0, itemStyle: { color: '#8ed400' } },
+            ]
+          }],
+          graphic: [
+            { type: 'text', right: 18, top: 62, style: { text: `CTR\n${report.funnel?.ctr || '-'}`, fill: '#fff', fontSize: 18 } },
+            { type: 'text', right: 18, top: 136, style: { text: `点击-下单\n${report.funnel?.click_to_order || '-'}`, fill: '#fff', fontSize: 16 } },
+            { type: 'text', right: 18, top: 214, style: { text: `客单价\n${report.funnel?.aov || '-'}`, fill: '#fff', fontSize: 18 } },
+          ]
+        });
+      });
+    }
+    function renderHistory(list) {
+      if (!list.length) {
+        historyList.innerHTML = '<div class="status">暂无历史报告。</div>';
+        return;
+      }
+      historyList.innerHTML = list.map(item => `<div class="history-row"><button class="history-item" data-id="${esc(item.id)}"><div class="history-name">${esc(item.display_name || item.filename)}</div><div class="history-time">${esc(item.created_at)}</div></button><button class="history-delete" data-id="${esc(item.id)}" title="??????" aria-label="??????">?</button></div>`).join('');
+    }
+    async function loadReports() {
+      const res = await fetch('/api/reports');
+      const data = await res.json();
+      renderHistory(data.reports || []);
+    }
+    async function openReport(id) {
+      setStatus('正在打开历史报告...');
+      const res = await fetch(`/api/reports/${id}`);
+      const data = await res.json();
+      if (!data.ok) throw new Error(data.message || '历史报告读取失败');
+      renderDashboard(data.data);
+      setStatus(`已打开历史报告：${data.report.filename}`);
+    }
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      runBtn.disabled = true;
+      setStatus('正在读取文件、生成 JSON，并调用本地模型补充分析...');
+      dashboard.innerHTML = '<div class="empty">报告生成中，本地模型推理可能需要一点时间。</div>';
+      try {
+        const res = await fetch('/analysis/run', { method: 'POST', body: new FormData(form) });
+        const data = await res.json();
+        if (!data.ok) throw new Error(data.message || '分析失败');
+        renderDashboard(data);
+        setStatus(`分析完成并已保存：${data.report?.filename || data.filename}`);
+        await loadReports();
+      } catch (error) {
+        setStatus(error.message, true);
+        dashboard.innerHTML = '<div class="empty">分析没有完成。请确认文件格式正确、Ollama 已启动，并且模型名称可用。</div>';
+      } finally {
+        runBtn.disabled = false;
+      }
+    });
+    historyList.addEventListener('click', async event => {
+      const deleteButton = event.target.closest('.history-delete');
+      if (deleteButton) {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!confirm('???????????????????????')) return;
+        try {
+          const adminToken = localStorage.getItem('adminToken') || prompt('????????');
+        if (!adminToken) return;
+        localStorage.setItem('adminToken', adminToken);
+        const res = await fetch(`/api/reports/${deleteButton.dataset.id}`, { method: 'DELETE', headers: { 'X-Admin-Token': adminToken } });
+          const data = await res.json();
+          if (!data.ok) throw new Error(data.message || '????');
+          setStatus('????????');
+          await loadReports();
+        } catch (error) {
+          setStatus(error.message, true);
+        }
+        return;
+      }
+      const button = event.target.closest('.history-item');
+      if (!button) return;
+      try {
+        await openReport(button.dataset.id);
+      } catch (error) {
+        setStatus(error.message, true);
+      }
+    });
+    refreshReports.addEventListener('click', event => {
+      event.preventDefault();
+      loadReports().catch(error => setStatus(error.message, true));
+    });
+    window.addEventListener('resize', () => chartInstances.forEach(chart => chart.resize()));
+    loadReports().catch(error => setStatus(error.message, true));
+  </script>
+</body>
+</html>
